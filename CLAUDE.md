@@ -53,8 +53,8 @@ packages/
     editor/editor.page.ts  #   EditorPage: wraps the DS iframe (#toolbar, canvas typing, save)
     fixtures/base.fixtures.ts  # createFile/openEditor fixtures, worker-scoped adapter+login
     verify/                #   extractText(type, buffer) -> docx/xlsx/pptx text extraction
-  adapter-alfresco/        # HostAdapter impl for Alfresco, imported as "@adapters/alfresco"
-  adapter-confluence/      # HostAdapter impl for Confluence, imported as "@adapters/confluence"
+  adapter-<system>/        # HostAdapter impl per system (alfresco, confluence, drupal, jira,
+                           #   liferay, mattermost, nuxeo), imported as "@adapters/<system>"
 tests/
   fixtures.ts              # registerAdapter() wiring — the join point between config and adapters
   global.setup.ts / global.teardown.ts   # orchestrate stack lifecycle for the selected system
@@ -67,6 +67,8 @@ tests/
   <system>-settings/*.spec.ts  # serial system-specific scenarios that change the plugin's settings
 environments/<system>/     # docker-compose.yml + artifacts/ (plugin builds) per host system
 resources/files/           # blank docx/xlsx/pptx templates used by createFile()
+.github/workflows/e2e.yml  # reusable workflow plugin repositories call to test their build
+.github/workflows/create-tag.yml  # tags master as v<package.json version> on release
 ```
 
 ### Stack lifecycle (global.setup / global.teardown)
@@ -149,3 +151,12 @@ there is no command that runs multiple systems in one invocation (see Commands).
   restarts docservice/converter at its end, dropping open editors. `ds.startupFinished` waits
   for it: global setup awaits it before the tests, and a system setup that needs Document
   Server working (e.g. a conversion in a connection check) awaits it first.
+
+## Releases
+
+`develop` is the working branch, `master` holds releases. A release bumps `version` in
+`package.json` and moves the `[Unreleased]` entries of `CHANGELOG.md` into a
+`## [X.Y.Z] - YYYY-MM-DD` section; merging into `master` then makes `create-tag.yml` push the
+`vX.Y.Z` tag (it refuses a version without a CHANGELOG section). Plugin repositories pin
+`e2e.yml` to these tags. A change worth noting for them goes under `[Unreleased]` in
+`CHANGELOG.md`.

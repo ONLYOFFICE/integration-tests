@@ -10,6 +10,8 @@ environments/
     artifacts/           # onlyoffice-alfresco plugin builds (see README there)
   confluence/            # (other systems follow the same pattern)
   drupal/                # Drupal + MariaDB (Dockerfile bakes the module build in)
+  jira/                  # Jira + Postgres stack
+  liferay/               # Liferay (single container)
   mattermost/            # Mattermost + Postgres stack
   nuxeo/                 # Nuxeo (single container; Dockerfile bakes the package build in)
 ```

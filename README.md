@@ -1,6 +1,7 @@
 # ONLYOFFICE Integration Tests
 
-E2E tests for ONLYOFFICE integration plugins (Alfresco, Confluence, Jira, Liferay) on Playwright + TypeScript.
+E2E tests for ONLYOFFICE integration plugins (Alfresco, Confluence, Drupal, Jira, Liferay,
+Mattermost, Nuxeo) on Playwright + TypeScript. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Idea
 
@@ -16,6 +17,8 @@ packages/
   adapter-drupal/      # HostAdapter implementation for Drupal (Media + JSON:API)
   adapter-jira/        # HostAdapter implementation for Jira
   adapter-liferay/     # HostAdapter implementation for Liferay
+  adapter-mattermost/  # HostAdapter implementation for Mattermost
+  adapter-nuxeo/       # HostAdapter implementation for Nuxeo
 tests/
   global.setup.ts      # spins up a disposable stack (one system + Document Server)
   global.teardown.ts   # stops and removes that stack after the run
@@ -24,9 +27,9 @@ tests/
   setup/registry.ts    # maps --project=<system> to the right setup/teardown
   shared/              # cross-platform scenarios (run in every project)
   shared-settings/     # serial scenarios that change the plugin's connection settings
-  alfresco/, confluence/, drupal/, jira/, liferay/   # system-specific scenarios
-  drupal-settings/     # serial system-specific scenarios that change the plugin's settings
-environments/          # stacks, one directory per system (alfresco/, confluence/, jira/, liferay/)
+  <system>/            # system-specific scenarios (confluence/, drupal/, mattermost/, nuxeo/)
+  <system>-settings/   # serial system-specific scenarios that change the plugin's settings
+environments/          # stacks, one directory per system (see environments/README.md)
 ```
 
 ## Stack lifecycle
@@ -35,9 +38,11 @@ Each Playwright invocation targets exactly one system, chosen via `--project=<sy
 (that's what `npm run test:<system>` passes). `global.setup` before the tests:
 
 1. Generates a JWT secret and starts Document Server (`DOCUMENTSERVER_IMAGE`).
-2. Auto-detects the host IP: iterates over the machine's addresses and, via a
-   hairpin check from the DS container, finds the one reachable by the containers.
-   The address is passed to the tests via `process.env.<SYSTEM>_URL`.
+2. Auto-detects the host IP that both the browser and the containers can reach:
+   the candidates are the machine's own interfaces and the docker host as seen from
+   inside a container (network gateways, `host.docker.internal`), each probed from
+   the DS container and from the test process. `OIT_HOST_IP` pins it when the probe
+   finds nothing. The address is passed to the tests via `process.env.<SYSTEM>_URL`.
 3. Spins up that system's stack from `environments/<system>/docker-compose.yml`.
    Container names are unique per run: `onlyoffice-it-<id>-<system>-...`,
    `onlyoffice-it-<id>-ds` — parallel runs don't collide on names (orphaned
@@ -87,3 +92,32 @@ The first run takes longer: Alfresco/Confluence's cold start takes a few minutes
    (setup/teardown) and register it in `tests/setup/registry.ts`.
 5. `environments/<system>/artifacts/` — where the plugin build(s) to install are dropped.
 6. `package.json` — add a `test:<system>` script (`playwright test --project=<system>`).
+
+## Running from a plugin repository
+
+`.github/workflows/e2e.yml` is a reusable workflow: a plugin repository uploads its build as
+an Actions artifact and calls it with the system and the artifact's name. Pin it to a release
+tag rather than a branch, so a change here doesn't break the plugin's CI unannounced:
+
+```yaml
+jobs:
+  e2e:
+    needs: build
+    uses: ONLYOFFICE/integration-tests/.github/workflows/e2e.yml@v0.1.0
+    with:
+      system: alfresco
+      artifact_name: plugin-build
+```
+
+The inputs and secrets (Document Server image, stand env overrides, Liferay license, Nuxeo
+credentials) are described in the workflow itself.
+
+## Releases
+
+`develop` is the working branch, `master` holds the releases. To release:
+
+1. On `develop`, bump `version` in `package.json` and move the `[Unreleased]` entries of
+   `CHANGELOG.md` into a `## [X.Y.Z] - YYYY-MM-DD` section.
+2. Merge `develop` into `master`. The `Create Tag` workflow
+   (`.github/workflows/create-tag.yml`) then tags the merge as `vX.Y.Z`; it fails if
+   `CHANGELOG.md` has no section for that version.
