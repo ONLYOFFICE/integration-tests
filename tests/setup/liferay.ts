@@ -162,9 +162,14 @@ async function installLicense(): Promise<void> {
  * Points the plugin at the Document Server (and enables Force Save — see forceSave below) by
  * shipping a Configuration Admin file into the container's /opt/liferay/osgi/configs (see
  * shipToContainer). Liferay ships Felix fileinstall watching that directory (polling every few
- * seconds by default) and applies the config live, triggering
- * OnlyOfficeConfigManager's `modified="readConfig"` — no restart and no admin login needed,
- * unlike Jira/Confluence's REST-based plugin configuration.
+ * seconds by default) and stores it in Configuration Admin — no restart and no admin login
+ * needed, unlike Jira/Confluence's REST-based plugin configuration.
+ *
+ * This runs before the plugin is deployed, so its components read the configuration when they
+ * activate. Applying it to already-active components relies on Configuration Admin notifying SCR,
+ * and DXP 7.3 (7.3.10-u36) fails to: every ConfigurationEvent dies with a NullPointerException in
+ * Felix CM's FireConfigurationEvent.sendEvent, whatever the PID, so the plugin would keep its
+ * defaults (Document Server at http://127.0.0.1/) until restarted.
  */
 async function configureDocumentServer(ds: DocumentServer): Promise<void> {
   console.log('[liferay] Configuring the plugin to use the Document Server...');
@@ -193,8 +198,7 @@ async function configureDocumentServer(ds: DocumentServer): Promise<void> {
   fs.rmSync(staging, { recursive: true, force: true });
 
   // Felix fileinstall's default poll interval for the configs directory is a few seconds — give
-  // it a comfortable margin to pick up the file and for OnlyOfficeConfigManager to reload before
-  // tests start opening the editor.
+  // it a comfortable margin to pick up the file before the plugin's components activate.
   await new Promise((resolve) => setTimeout(resolve, 10_000));
 }
 
@@ -679,8 +683,9 @@ export async function setup(ds: DocumentServer): Promise<void> {
   }
 
   await completeInitialAdminPasswordReset();
-  await installPlugin();
+  // Configured before the plugin is deployed, not after — see configureDocumentServer.
   await configureDocumentServer(ds);
+  await installPlugin();
   await grantEditorPortletAccess();
   await ensureUser(SECOND_USER, SECOND_PASSWORD, 'Autotest', 'Second');
   await ensureUser(READONLY_USER, READONLY_PASSWORD, 'Autotest', 'ReadOnly');
