@@ -384,8 +384,10 @@ async function jsonwsGet(path: string): Promise<any> {
  * `password` right on the create body, so the account is immediately usable — no separate "set
  * password" step. On 7.2 that same module ships read-only: `user-accounts` answers GET only, so
  * the POST comes back as "HTTP 405 Method Not Allowed" (and its `by-email-address` lookup isn't
- * routed at all, so the existence check above 404s there rather than answering). That version
- * creates the account over the classic JSONWS API instead — see addUserViaJsonws.
+ * routed at all, so the existence check above 404s there rather than answering). 7.3 accepts the
+ * POST but not yet the `password` field on it (HTTP 400 "The property "password" is not defined
+ * in UserAccount"). Both versions create the account over the classic JSONWS API instead — see
+ * addUserViaJsonws.
  *
  * Screen names (`alternateName`) can't contain '@' or '.', so they're derived from the email's
  * local part rather than reusing the login itself.
@@ -409,18 +411,21 @@ async function ensureUser(email: string, password: string, givenName: string, fa
   if (response.ok) {
     return;
   }
-  if (response.status !== 404 && response.status !== 405) {
-    throw new Error(`[liferay] Failed to create test account ${email}: HTTP ${response.status} ${await response.text()}`);
+  const body = await response.text();
+  const passwordUnsupported = response.status === 400 && /\\?"password\\?" is not defined/.test(body);
+  if (response.status !== 404 && response.status !== 405 && !passwordUnsupported) {
+    throw new Error(`[liferay] Failed to create test account ${email}: HTTP ${response.status} ${body}`);
   }
 
   console.log(
-    `[liferay] Headless Admin User is read-only on this Liferay (HTTP ${response.status} on create) — using JSONWS instead`,
+    `[liferay] Headless Admin User can't create this account on this Liferay (HTTP ${response.status} on create) — ` +
+      'using JSONWS instead',
   );
   await addUserViaJsonws(email, password, givenName, familyName, screenName);
 }
 
 /**
- * ensureUser's path for Liferay 7.2 (see there): creates the account over the classic JSONWS API.
+ * ensureUser's path for Liferay 7.2 and 7.3 (see there): creates the account over the classic JSONWS API.
  *
  * JSONWS resolves a service method by matching the *complete* set of parameter names — leaving one
  * out doesn't leave it at its default, it fails the lookup outright with "No JSON web service
@@ -428,8 +433,8 @@ async function ensureUser(email: string, password: string, givenName: string, fa
  * endpoint rather than a malformed call. So every parameter of 7.2's UserService.addUser is
  * spelled out below, the ones carrying nothing here included: the empty id arrays (no site /
  * organization / role / user group membership — same as what the headless path creates) and
- * facebookId/openId, which later releases dropped from the signature. That version skew is exactly
- * why this stays 7.2's path and not the shared one.
+ * facebookId/openId, which 7.3 still offers an overload for but later releases dropped from the
+ * signature. That version skew is exactly why this stays the old versions' path and not the shared one.
  *
  * The account is usable as-is: its password is set here, and Liferay's "change your password on
  * first login" prompt is disabled by the password-policy overrides in docker-compose.yml — see
