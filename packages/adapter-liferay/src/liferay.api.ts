@@ -39,6 +39,18 @@ function isReadOnlyHeadless(response: Response): boolean {
   return response.status === 404 || response.status === 405;
 }
 
+/**
+ * The login portlet's action URL on a rendered login page. Attribute order on the <form> tag
+ * isn't guaranteed, so the form is located by id first and its action pulled out of just that tag.
+ * Newer releases (seen on DXP 2025.q2.12) render the tag with action="" and the page's inline script sets
+ * `form.action = '<url>'` on submit instead, so that is where the URL is taken from then.
+ */
+export function loginFormAction(loginPage: string): string | undefined {
+  const formTag = loginPage.match(/<form[^>]*_com_liferay_login_web_portlet_LoginPortlet_loginForm[^>]*>/)?.[0];
+  const action = formTag?.match(/action="([^"]*)"/)?.[1] || loginPage.match(/form\.action = '([^']*)'/)?.[1];
+  return action?.replace(/&amp;/g, '&');
+}
+
 /** Liferay Headless Delivery / Headless Admin User REST API client */
 export class LiferayApi {
   private readonly baseUrl: string;
@@ -157,9 +169,7 @@ export class LiferayApi {
         };
 
         const loginPageResponse = await follow('/c/portal/login');
-        const loginPage = await loginPageResponse.text();
-        const loginFormTag = loginPage.match(/<form[^>]*_com_liferay_login_web_portlet_LoginPortlet_loginForm[^>]*>/)?.[0];
-        const loginAction = loginFormTag?.match(/action="([^"]*)"/)?.[1]?.replace(/&amp;/g, '&');
+        const loginAction = loginFormAction(await loginPageResponse.text());
         if (!loginAction) {
           throw new Error(`[liferay] Could not find the login form action on the login page (${loginPageResponse.url})`);
         }

@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { EDITOR_PORTLET_ID } from '@adapters/liferay';
+import { EDITOR_PORTLET_ID, loginFormAction } from '@adapters/liferay';
 import { stackFor, waitForHttp } from '../stack';
 import type { DocumentServer } from './document-server';
 
@@ -286,11 +286,7 @@ async function completeInitialAdminPasswordReset(): Promise<void> {
   const session = createSession();
 
   const loginPageResponse = await session.follow('/c/portal/login');
-  const loginPage = await loginPageResponse.text();
-  // Attribute order on the <form> tag isn't guaranteed (action comes before id here), so the
-  // login form is located by id first, then its action is pulled out of just that tag.
-  const loginFormTag = loginPage.match(/<form[^>]*_com_liferay_login_web_portlet_LoginPortlet_loginForm[^>]*>/)?.[0];
-  const loginAction = loginFormTag?.match(/action="([^"]*)"/)?.[1]?.replace(/&amp;/g, '&');
+  const loginAction = loginFormAction(await loginPageResponse.text());
   if (!loginAction) {
     throw new Error(`[liferay] Could not find the login form action on the login page (${loginPageResponse.url})`);
   }
