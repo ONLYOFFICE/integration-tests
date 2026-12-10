@@ -602,8 +602,12 @@ function shipToContainer(source: string, targetDir: string): void {
     throw new Error(`[liferay] No file to ship into ${targetDir}: ${source} is missing`);
   }
   const target = `${targetDir}/${path.basename(source)}`;
+  // Staged outside the watched directory and moved in only once ready: the AutoDeployScanner may
+  // pick a file up (and move it away) between `docker cp` and the chown/chmod below, which then
+  // fail with "No such file or directory". /tmp is on the same filesystem, so the mv is a rename.
+  const staged = `/tmp/oit-${path.basename(source)}`;
   stack.sh(`docker exec -u root ${LIFERAY_CONTAINER} mkdir -p ${targetDir}`);
-  stack.sh(`docker cp "${source}" ${LIFERAY_CONTAINER}:${target}`);
+  stack.sh(`docker cp "${source}" ${LIFERAY_CONTAINER}:${staged}`);
   // `docker cp` writes the file as root and keeps the source's mode, so an artifact that arrived
   // from CI with a restrictive mode lands unreadable for the user Liferay actually runs as — its
   // AutoDeployScanner then logs "Unable to read" and never processes the file. Hand it over to
@@ -611,8 +615,9 @@ function shipToContainer(source: string, targetDir: string): void {
   // under that name in some of the images) and make it readable.
   const uid = stack.sh(`docker exec ${LIFERAY_CONTAINER} id -u`);
   const gid = stack.sh(`docker exec ${LIFERAY_CONTAINER} id -g`);
-  stack.sh(`docker exec -u root ${LIFERAY_CONTAINER} chown ${uid}:${gid} ${target}`);
-  stack.sh(`docker exec -u root ${LIFERAY_CONTAINER} chmod 644 ${target}`);
+  stack.sh(`docker exec -u root ${LIFERAY_CONTAINER} chown ${uid}:${gid} ${staged}`);
+  stack.sh(`docker exec -u root ${LIFERAY_CONTAINER} chmod 644 ${staged}`);
+  stack.sh(`docker exec -u root ${LIFERAY_CONTAINER} mv ${staged} ${target}`);
 }
 
 /** Liferay's log, both streams — see the note on stderr in installPlugin's wait loop */
