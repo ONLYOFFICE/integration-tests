@@ -156,11 +156,12 @@ export class LiferayApi {
           return response;
         };
 
-        const loginPage = await (await follow('/c/portal/login')).text();
+        const loginPageResponse = await follow('/c/portal/login');
+        const loginPage = await loginPageResponse.text();
         const loginFormTag = loginPage.match(/<form[^>]*_com_liferay_login_web_portlet_LoginPortlet_loginForm[^>]*>/)?.[0];
         const loginAction = loginFormTag?.match(/action="([^"]*)"/)?.[1]?.replace(/&amp;/g, '&');
         if (!loginAction) {
-          throw new Error('[liferay] Could not find the login form action on the login page');
+          throw new Error(`[liferay] Could not find the login form action on the login page (${loginPageResponse.url})`);
         }
         await follow(loginAction.replace(this.baseUrl, ''), {
           method: 'POST',

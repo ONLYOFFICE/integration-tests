@@ -122,6 +122,13 @@ async function installPlugin(): Promise<void> {
  * Only log lines from after the matching "Processing license.xml" line are inspected, so
  * unrelated ERRORs from other bundles earlier in the (already-running) container don't trip this
  * up. Throws if validation fails or registration isn't confirmed within the timeout.
+ *
+ * "License registered for" is logged for an expired license too, right after an ERROR saying so,
+ * and the portal then keeps answering every page with /c/portal/license_activation — so the line
+ * alone proves nothing, see waitForLicenseActivation. Nor can that ERROR be the failure signal:
+ * the image's own bundled trial license (deployed as trial-dxp-license-*.xml) is long expired and
+ * logs "DXP Development license is expired" again whenever another license is processed, valid
+ * or not.
  */
 async function installLicense(): Promise<void> {
   console.log(`[liferay] Deploying DXP license ${LICENSE_FILE}...`);
@@ -136,6 +143,7 @@ async function installLicense(): Promise<void> {
     if (processingIndex !== -1) {
       const sinceProcessing = logs.slice(processingIndex);
       if (sinceProcessing.includes('License registered for')) {
+        await waitForLicenseActivation(sinceProcessing);
         console.log('[liferay] DXP license registered');
         return;
       }
@@ -188,6 +196,30 @@ async function configureDocumentServer(ds: DocumentServer): Promise<void> {
   // it a comfortable margin to pick up the file and for OnlyOfficeConfigManager to reload before
   // tests start opening the editor.
   await new Promise((resolve) => setTimeout(resolve, 10_000));
+}
+
+const LICENSE_ACTIVATION_PATH = '/c/portal/license_activation';
+
+/** Waits until the portal stops redirecting the login page to the license activation page */
+async function waitForLicenseActivation(sinceProcessing: string): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const response = await fetch(`${process.env.LIFERAY_URL}/c/portal/login`);
+    if (!response.url.includes(LICENSE_ACTIVATION_PATH)) {
+      return;
+    }
+    if (Date.now() > deadline) {
+      const licenseLines = sinceProcessing
+        .split('\n')
+        .filter((line) => /licen[cs]e/i.test(line))
+        .join('\n');
+      throw new Error(
+        `[liferay] DXP license was registered but not accepted: the portal still redirects to ` +
+          `${LICENSE_ACTIVATION_PATH} (is it expired or for another product version?)\n${licenseLines.trim()}`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
 }
 
 function extractField(html: string, name: string): string | undefined {
@@ -249,13 +281,14 @@ function createSession() {
 async function completeInitialAdminPasswordReset(): Promise<void> {
   const session = createSession();
 
-  const loginPage = await (await session.follow('/c/portal/login')).text();
+  const loginPageResponse = await session.follow('/c/portal/login');
+  const loginPage = await loginPageResponse.text();
   // Attribute order on the <form> tag isn't guaranteed (action comes before id here), so the
   // login form is located by id first, then its action is pulled out of just that tag.
   const loginFormTag = loginPage.match(/<form[^>]*_com_liferay_login_web_portlet_LoginPortlet_loginForm[^>]*>/)?.[0];
   const loginAction = loginFormTag?.match(/action="([^"]*)"/)?.[1]?.replace(/&amp;/g, '&');
   if (!loginAction) {
-    throw new Error('[liferay] Could not find the login form action on the login page');
+    throw new Error(`[liferay] Could not find the login form action on the login page (${loginPageResponse.url})`);
   }
 
   const loginResponse = await session.follow(loginAction.replace(process.env.LIFERAY_URL!, ''), {
