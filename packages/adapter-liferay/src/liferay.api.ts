@@ -293,16 +293,18 @@ export class LiferayApi {
     let roleId = this.roleIdPromises.get(roleName);
     if (!roleId) {
       roleId = (async () => {
-        const { companyId } = await this.account();
-        // JSONWS maps a genuine "no such role" to a 404 (not a 200 with an empty body), so this
-        // can't go through request(), which throws on any non-2xx status.
-        const lookup = await fetch(
-          `${this.baseUrl}/api/jsonws/role/get-role?companyId=${companyId}&name=${encodeURIComponent(roleName)}`,
-          { headers: this.authHeader },
-        );
-        const found = (lookup.ok ? await lookup.json() : {}) as { roleId?: string };
-
-        const id = found.roleId ? Number(found.roleId) : await this.createRole(roleName);
+        let id = await this.findRoleId(roleName);
+        if (id === undefined) {
+          // Workers share the role but not this cache, so another one may create it between the
+          // lookup and here — the create then fails on the duplicate name (JSONWS: a bare 500).
+          id = await this.createRole(roleName).catch(async (error: unknown) => {
+            const createdMeanwhile = await this.findRoleId(roleName);
+            if (createdMeanwhile === undefined) {
+              throw error;
+            }
+            return createdMeanwhile;
+          });
+        }
         await this.addRoleMember(id, await this.userIdByEmail(memberEmail));
 
         return id;
@@ -312,8 +314,20 @@ export class LiferayApi {
     return roleId;
   }
 
+  private async findRoleId(roleName: string): Promise<number | undefined> {
+    const { companyId } = await this.account();
+    // JSONWS maps a genuine "no such role" to a 404 (not a 200 with an empty body), so this
+    // can't go through request(), which throws on any non-2xx status.
+    const lookup = await fetch(
+      `${this.baseUrl}/api/jsonws/role/get-role?companyId=${companyId}&name=${encodeURIComponent(roleName)}`,
+      { headers: this.authHeader },
+    );
+    const found = (lookup.ok ? await lookup.json() : {}) as { roleId?: string };
+    return found.roleId ? Number(found.roleId) : undefined;
+  }
+
   /**
-   * Creates a Regular role. On 7.2, where headless-admin-user won't create one (see
+   * Creates a Regular role. On 7.2 and 7.3, where headless-admin-user won't create one (see
    * isReadOnlyHeadless), over JSONWS instead: the empty className/classPK and type 1
    * (RoleConstants.TYPE_REGULAR) are what make it a plain company-wide role, and the title and
    * description maps have to be sent even though nothing here wants a localized title.
