@@ -2,12 +2,20 @@
   "name": "onlyoffice-integration-tests",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "E2E tests for ONLYOFFICE integration plugins (Alfresco, Confluence, ...)",
   "scripts": {
-    "test": "playwright test",
     "test:alfresco": "playwright test --project=alfresco",
+    "test:confluence": "playwright test --project=confluence",
+    "test:drupal": "playwright test --project=drupal",
+    "test:jira": "playwright test --project=jira",
+    "test:liferay": "playwright test --project=liferay",
+    "test:mattermost": "playwright test --project=mattermost",
+    "test:mattermost:arm": "MATTERMOST_ARM=true playwright test --project=mattermost",
+    "test:nuxeo": "playwright test --project=nuxeo",
     "test:smoke": "playwright test --grep @smoke",
     "report": "playwright show-report",
+    "stand:cleanup": "node scripts/cleanup-stands.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

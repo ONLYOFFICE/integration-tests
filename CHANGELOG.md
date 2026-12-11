@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-10
+
+### Added
+
+- Playwright E2E tests for the ONLYOFFICE connectors of Alfresco, Confluence, Drupal, Jira,
+  Liferay, Mattermost and Nuxeo: shared scenarios are written once against the `HostAdapter`
+  interface and run against each system as its own Playwright project.
+- A `HostAdapter` for each system, which prepares test data over the system's REST API, opens
+  files in the editor, downloads them and waits for them to be saved.
+- Shared scenarios: opening the editor, editing and saving docx, xlsx and pptx, view mode for
+  a read-only user, concurrent editing, force save, creating a document through the plugin,
+  converting legacy formats, and the security of the editor's permissions, of downloads and of
+  callbacks.
+- Serial settings scenarios (`<system>-settings` projects) that change the plugin's connection
+  settings for the whole stand and put them back, and system-specific scenarios for
+  Confluence, Drupal, Mattermost and Nuxeo.
+- A disposable stand for each run: global setup starts Document Server with a fresh JWT
+  secret, detects the host address both the browser and the containers can reach, brings up
+  the system's `docker-compose.yml`, installs the plugin build from
+  `environments/<system>/artifacts/` and connects it to Document Server; global teardown
+  removes it all. Stands are named per run, and `npm run stand:cleanup` removes orphaned ones.
+- `EditorPage`, which drives the Docs editor iframe, records the editor config and the
+  editor's socket traffic, and signs requests to the host as Document Server does.
+- Text extraction from docx, xlsx and pptx to check what was saved.
+- `.github/workflows/e2e.yml`, a reusable workflow that plugin repositories call to run the
+  tests against their own build.
