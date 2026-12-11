@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { FileRef, FileType, HostAdapter, LegacyFileType, loadConvertTemplate, loadTemplate, TestUser } from '@core';
 import { LiferayApi } from './liferay.api';
 
@@ -46,8 +46,8 @@ export class LiferayAdapter implements HostAdapter {
    *    same login portlet (its own formDate/CSRF token appears not to always be ready the instant
    *    the fields are fillable) — since the redirect target (the guest home page) doesn't itself
    *    contain "/c/portal/login", a plain waitForURL away from that path doesn't catch this.
-   *    Verified success by the login field actually disappearing, and retried a few times since
-   *    re-submitting is cheap once the page itself has already loaded.
+   *    Success is verified by the ID cookie the portal sets on a successful login, and a failed
+   *    submit is retried a few times since re-submitting is cheap once the page has loaded.
    */
   async login(page: Page, user: TestUser): Promise<void> {
     const loginField = 'input[name="_com_liferay_login_web_portlet_LoginPortlet_login"]';
@@ -62,16 +62,21 @@ export class LiferayAdapter implements HostAdapter {
       // Same as the Alfresco adapter: the Sign In button is script-driven, so submit via Enter instead
       await page.press(passwordField, 'Enter');
 
-      // A successful submit doesn't always do a full page reload (Liferay's theme uses Senna.js,
-      // which can transition via AJAX/pushState), so the old login field can briefly linger in the
-      // DOM even on success — a single post-submit count() check raced this and misread it as a
-      // failure. Waiting for the field to become hidden/detached gives that transition time to
-      // finish before deciding either way.
-      const loggedIn = await page
-        .waitForSelector(loginField, { state: 'hidden', timeout: 15_000 })
+      // Success is told by the ID cookie, which the portal sets on a successful login only. The login
+      // field is no signal either way: it can linger after a successful submit (Senna.js transitions
+      // without a full reload) and it goes away as soon as the submit navigates, before the response
+      // has set the session cookies — storageState taken then holds a guest session.
+      const loggedIn = await expect
+        .poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'ID'), {
+          timeout: 15_000,
+        })
+        .toBe(true)
         .then(() => true)
         .catch(() => false);
       if (loggedIn) {
+        // The cookie comes with the response that redirects away from the login page: a navigation
+        // started before that redirect is through gets interrupted by it
+        await page.waitForURL((url) => !/\/c\/portal\/login|LoginPortlet/.test(url.href), { timeout: 30_000 });
         return;
       }
       // Genuinely bounced back to the login portlet — wait for it to be interactive before retrying
