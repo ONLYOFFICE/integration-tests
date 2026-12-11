@@ -119,6 +119,7 @@ async function installPlugin(): Promise<void> {
  *   AutoDeployScanner: Processing license.xml
  *   fileinstall-directory-watcher: Digital Enterprise Development license validation passed
  *   fileinstall-directory-watcher: License registered for Digital Enterprise Development
+ * DXP 2026.Q4 logs "License saved for" instead of "License registered for".
  * Only log lines from after the matching "Processing license.xml" line are inspected, so
  * unrelated ERRORs from other bundles earlier in the (already-running) container don't trip this
  * up. Throws if validation fails or registration isn't confirmed within the timeout.
@@ -142,7 +143,7 @@ async function installLicense(): Promise<void> {
     const processingIndex = logs.lastIndexOf(marker);
     if (processingIndex !== -1) {
       const sinceProcessing = logs.slice(processingIndex);
-      if (sinceProcessing.includes('License registered for')) {
+      if (/License (registered|saved) for/.test(sinceProcessing)) {
         await waitForLicenseActivation(sinceProcessing);
         console.log('[liferay] DXP license registered');
         return;
