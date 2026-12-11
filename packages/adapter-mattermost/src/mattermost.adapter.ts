@@ -197,6 +197,11 @@ export class MattermostAdapter implements HostAdapter {
     await this.api.deletePost(info.postId);
   }
 
+  /**
+   * Nothing to do per file: the plugin gives a channel member who has no per-file entry (and no
+   * "*" entry) view-only rights, and createFile grants edit to secondUser alone, so readOnlyUser
+   * already can't edit.
+   */
   async restrictToReadOnly(_file: FileRef): Promise<void> {}
 
   async convertLegacyFile(page: Page, sourceType: LegacyFileType): Promise<FileRef> {
