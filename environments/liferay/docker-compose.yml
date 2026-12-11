@@ -12,6 +12,10 @@ services:
             LIFERAY_USERS_PERIOD_REMINDER_PERIOD_QUERIES_PERIOD_CUSTOM_PERIOD_QUESTION_PERIOD_ENABLED: "false"
             LIFERAY_ENTERPRISE_PERIOD_PRODUCT_PERIOD_ENTERPRISE_PERIOD_SEARCH_PERIOD_ENABLED: "false"
             LIFERAY_SETUP_PERIOD_WIZARD_PERIOD_ENABLED: "false"
+            # The portal creates a user's personal pages on their first request; requests of one new user
+            # from several workers at once then clash on the pages' friendly URL (LayoutFriendlyURLException)
+            LIFERAY_LAYOUT_PERIOD_USER_PERIOD_PRIVATE_PERIOD_LAYOUTS_PERIOD_AUTO_PERIOD_CREATE: "false"
+            LIFERAY_LAYOUT_PERIOD_USER_PERIOD_PUBLIC_PERIOD_LAYOUTS_PERIOD_AUTO_PERIOD_CREATE: "false"
         ports:
             - "8080:8080"
         # No bind mounts for the plugin jar / license / plugin configuration: they are shipped into
