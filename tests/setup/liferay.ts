@@ -627,10 +627,7 @@ function containerLogs(): string {
  * watched directory (and with which owner/mode), plus the tail of Liferay's log — without this
  * the timeout says nothing about which half of the hand-off broke.
  *
- * The whole log is dumped into test-results/ as well (uploaded as an artifact by
- * .github/workflows/e2e.yml). This is the only chance to keep it: global.teardown removes the
- * stack as soon as setup fails, so by the time anything downstream — the workflow's own "Collect
- * container logs" step included — goes looking for the container, it is already gone.
+ * The whole log is dumped into test-results/ as well, see saveLog.
  */
 function describeDeployState(): string {
   const listing = stack.sh(`docker exec ${LIFERAY_CONTAINER} ls -l ${DEPLOY_DIR} ${OSGI_CONFIGS_DIR}`, {
@@ -643,15 +640,26 @@ function describeDeployState(): string {
     '--- last log lines:',
     logs.split('\n').slice(-40).join('\n') || '(unavailable)',
   ];
+  report.push(`--- ${saveLog(logs)}`);
+  return report.join('\n');
+}
+
+/**
+ * Writes Liferay's whole log to test-results/ (uploaded as an artifact by .github/workflows/e2e.yml)
+ * and says where. The plugin's errors — a callback answered with 400, say — are only there, and
+ * global.teardown removes the stack right after the run, so by the time anything downstream — the
+ * workflow's own "Collect container logs" step included — goes looking for the container, it is
+ * already gone.
+ */
+function saveLog(logs = containerLogs()): string {
   try {
     const logFile = path.resolve(__dirname, '..', '..', 'test-results', `${LIFERAY_CONTAINER}.log`);
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     fs.writeFileSync(logFile, logs);
-    report.push(`--- full log saved to ${logFile}`);
+    return `full log saved to ${logFile}`;
   } catch (error) {
-    report.push(`--- could not save the full log: ${error instanceof Error ? error.message : String(error)}`);
+    return `could not save the full log: ${error instanceof Error ? error.message : String(error)}`;
   }
-  return report.join('\n');
 }
 
 export async function setup(ds: DocumentServer): Promise<void> {
@@ -705,6 +713,7 @@ export function teardown(): void {
   if (reusingExisting) {
     return;
   }
+  console.log(`[liferay] ${saveLog()}`);
   console.log('[liferay] Removing stack...');
   stack.sh(`docker compose -p ${stack.COMPOSE_PROJECT} -f ${stack.COMPOSE_FILE} down --volumes --remove-orphans`, {
     ignoreErrors: true,
