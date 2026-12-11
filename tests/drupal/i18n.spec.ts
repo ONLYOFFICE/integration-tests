@@ -1,4 +1,4 @@
-import { CAPTURE_EDITOR_CONFIG, loadTemplate, waitForEditorConfig } from '@core';
+import { loadTemplate, waitForEditorConfig } from '@core';
 import { editorPath, expect, test, uniqueName } from './fixtures';
 
 /**
@@ -22,7 +22,6 @@ test('the settings page is in Russian', async ({ page }) => {
 
 test('the editor opens in Russian', async ({ createMedia, page }) => {
   const media = await createMedia(uniqueName('docx'), loadTemplate('docx'));
-  await page.addInitScript(CAPTURE_EDITOR_CONFIG);
   await page.goto(`/ru${editorPath(media)}`);
 
   expect((await waitForEditorConfig(page)).editorConfig.lang).toBe('ru');

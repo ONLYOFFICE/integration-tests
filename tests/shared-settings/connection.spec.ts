@@ -1,4 +1,4 @@
-import { CAPTURE_EDITOR_CONFIG, ConnectionSettings, DocsConnection, downloadHeaders, documentServer, waitForEditorConfig } from '@core';
+import { ConnectionSettings, DocsConnection, downloadHeaders, documentServer, waitForEditorConfig } from '@core';
 import { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 
@@ -28,7 +28,6 @@ test.afterEach(async ({ page }) => {
 
 /** The file link the plugin hands Docs, read from the editor page without waiting for Docs to open it */
 async function downloadUrlOf(page: Page, open: (page: Page) => Promise<void>): Promise<string> {
-  await page.addInitScript(CAPTURE_EDITOR_CONFIG);
   await open(page);
   return (await waitForEditorConfig(page)).document.url;
 }
@@ -80,7 +79,6 @@ test('with JWT off in the plugin the editor config is unsigned and the file link
 }) => {
   await settings.write(page, { ...original!, secret: '' });
   const file = await createFile('docx');
-  await page.addInitScript(CAPTURE_EDITOR_CONFIG);
   await adapter.openInEditor(page, file);
   const config = await waitForEditorConfig(page);
 

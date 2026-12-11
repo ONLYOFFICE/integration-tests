@@ -1,4 +1,4 @@
-import { CAPTURE_EDITOR_CONFIG, convertWithDocumentServer, documentServer, loadTemplate, waitForEditorConfig } from '@core';
+import { convertWithDocumentServer, documentServer, loadTemplate, waitForEditorConfig } from '@core';
 import { Page } from '@playwright/test';
 import { editorPath, expect, saveAsUrl, test, uniqueName } from './fixtures';
 
@@ -36,7 +36,6 @@ test.describe('save copy as', () => {
 
   test.beforeEach(async ({ createMedia, page }) => {
     const media = await createMedia(uniqueName('docx'), loadTemplate('docx'));
-    await page.addInitScript(CAPTURE_EDITOR_CONFIG);
     await page.goto(editorPath(media));
     const config = await waitForEditorConfig(page);
     fileType = config.document.fileType;

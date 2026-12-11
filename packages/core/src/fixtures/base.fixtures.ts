@@ -158,7 +158,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   openEditor: async ({ page, adapter }, use) => {
     await use(async (file: FileRef) => {
-      await page.addInitScript(CAPTURE_EDITOR_CONFIG);
       await adapter.openInEditor(page, file);
       return EditorPage.attach(page, adapter.editorFrameSelector);
     });

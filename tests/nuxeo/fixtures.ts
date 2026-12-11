@@ -91,7 +91,6 @@ export function editorPath(uid: string): string {
  */
 export async function editorConfigOf(page: Page, uid: string): Promise<EditorConfig> {
   const editorFrame = (url: URL) => url.pathname.includes('/web-apps/apps/') && url.pathname.endsWith('/index.html');
-  await page.addInitScript(CAPTURE_EDITOR_CONFIG);
   await page.route(editorFrame, (route) => route.abort());
   try {
     await page.goto(editorPath(uid));

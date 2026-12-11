@@ -139,9 +139,10 @@ there is no command that runs multiple systems in one invocation (see Commands).
   project except those it was checked against ignores; a project drops it from its
   `testIgnore` once it passes against that system's plugin.
 - `EditorPage.config()` returns the config the page handed to Docs' api.js (recorded by
-  `CAPTURE_EDITOR_CONFIG`, installed by the openEditor fixtures). Scenarios that call the host
-  the way Document Server does sign their requests with `packages/core/src/docs/jwt.ts`, using
-  the stand's secret from `DOCUMENTSERVER_SECRET`.
+  `CAPTURE_EDITOR_CONFIG`, which the `context` fixture and the fixtures that open contexts of
+  their own install on every page — a scenario doesn't add it itself). Scenarios that call the
+  host the way Document Server does sign their requests with `packages/core/src/docs/jwt.ts`,
+  using the stand's secret from `DOCUMENTSERVER_SECRET`.
 - Scenarios that change the plugin's settings for the whole stand go into tests/shared-settings
   or tests/<system>-settings, never next to the parallel ones: the `<system>-settings` project
   runs them one at a time, before the `<system>` project that depends on it (so

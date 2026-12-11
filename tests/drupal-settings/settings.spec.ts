@@ -1,6 +1,5 @@
 import { SETTINGS_PATH } from '@adapters/drupal';
 import {
-  CAPTURE_EDITOR_CONFIG,
   convertWithDocumentServer,
   DocsConnection,
   loadTemplate,
@@ -107,7 +106,6 @@ test('the editor options reach the editor config', async ({ createMedia, page })
     protection: 'owner',
   });
   const media = await createMedia(uniqueName('docx'), loadTemplate('docx'));
-  await page.addInitScript(CAPTURE_EDITOR_CONFIG);
   await page.goto(editorPath(media));
   const config = await waitForEditorConfig(page);
 
@@ -133,7 +131,6 @@ test('"Save copy as" refuses a copy larger than the field allows', async ({ crea
     );
 
   const media = await createMedia(uniqueName('docx'), loadTemplate('docx'));
-  await page.addInitScript(CAPTURE_EDITOR_CONFIG);
   await page.goto(editorPath(media));
   const config = await waitForEditorConfig(page);
   const copyUrl = await convertWithDocumentServer(config.document.url, 'docx');

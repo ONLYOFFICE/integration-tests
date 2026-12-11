@@ -1,4 +1,4 @@
-import { CAPTURE_EDITOR_CONFIG, loadTemplate, waitForEditorConfig } from '@core';
+import { loadTemplate, waitForEditorConfig } from '@core';
 import { Locator, Page } from '@playwright/test';
 import { DrupalAdapter, DrupalMedia, FORM_FIELD, FORM_NODE_TYPE, PDF_FORM } from '@adapters/drupal';
 import { editorPath, expect, loadBlankForm, test, uniqueName } from './fixtures';
@@ -76,7 +76,6 @@ test('a blank form is created in the dialog and opens in the editor', async ({ d
 
 test('the blank form editor edits the PDF and goes back to the forms list', async ({ createForm, page }) => {
   const form = await createForm();
-  await page.addInitScript(CAPTURE_EDITOR_CONFIG);
   await page.goto(editorPath(form));
   const config = await waitForEditorConfig(page);
 
