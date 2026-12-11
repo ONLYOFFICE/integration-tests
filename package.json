@@ -2,6 +2,7 @@
   "name": "onlyoffice-integration-tests",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "E2E tests for ONLYOFFICE integration plugins (Alfresco, Confluence, ...)",
   "scripts": {
     "test:alfresco": "playwright test --project=alfresco",
