@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The Drupal callback and link key tests follow the module's protection against forged callbacks:
+  link keys are signed for their route, the callback acts as the user of its link key rather than
+  the users the body names and stops working once a new version is saved, and the saved file is
+  taken from Document Server whatever host its URL names. These tests need the module with that
+  protection.
+
 ### Fixed
 
 - The Drupal stand runs on Drupal 12: it installs the site with core's installer and works with

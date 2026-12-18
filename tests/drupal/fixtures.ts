@@ -121,13 +121,25 @@ export function editorPath(media: { mid: number }, query = ''): string {
 
 /**
  * A link key as the module signs it (OnlyofficeUrlHelper::createLinkToken()), with the secret
- * tests/setup/drupal.ts publishes — for keys the module would never hand out. Undefined when the
- * tests reuse an existing Drupal, which publishes no secret; callers skip then.
+ * tests/setup/drupal.ts publishes — for keys the module would never hand out. `route` is the route
+ * the key is signed for, in its `aud` claim; null leaves the claim out. Undefined when the tests
+ * reuse an existing Drupal, which publishes no secret; callers skip then.
  */
-export function linkKey(params: unknown[], options: { expiresIn?: number; secret?: string } = {}): string | undefined {
+export function linkKey(
+  route: string | null,
+  params: unknown[],
+  options: { expiresIn?: number; secret?: string } = {},
+): string | undefined {
   const secret = options.secret ?? process.env.DRUPAL_LINK_SECRET;
-  return secret ? signJwt({ params }, secret, { expiresIn: options.expiresIn }) : undefined;
+  const payload = route === null ? { params } : { aud: route, params };
+  return secret ? signJwt(payload, secret, { expiresIn: options.expiresIn }) : undefined;
 }
+
+/** The route names the module signs its link keys for */
+export const DOWNLOAD_ROUTE = 'onlyoffice.download';
+export const EMPTY_FILE_ROUTE = 'onlyoffice.empty_file';
+export const CALLBACK_ROUTE = 'onlyoffice.callback';
+export const FORM_CALLBACK_ROUTE = 'onlyoffice_form.callback';
 
 /**
  * The "Save copy as" URL of the editor page, with its CSRF token — the page passes it to its own

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { convertWithDocumentServer, documentServer, EditorConfig, signedCallbackBody, signJwt } from '@core';
-import { expect, linkKey, test } from './fixtures';
+import { CALLBACK_ROUTE, expect, FORM_CALLBACK_ROUTE, linkKey, test } from './fixtures';
 
 /**
  * The module's answers to callbacks Document Server would never send as they are — permission
@@ -40,16 +40,58 @@ test.describe('callback', () => {
     ...extra,
   });
 
-  test('a save by a user who cannot edit the media is refused', async ({ drupal }) => {
+  test('a save is made as the user of the link key, not the users the body names', async ({ drupal }) => {
     const users = [await drupal.api.userId(drupal.readOnlyUser.username)];
+    const url = await convertWithDocumentServer(config.document.url, 'docx');
 
-    expect(await post(callbackUrl, signedCallbackBody(save({ users })))).toEqual({ status: 403, error: 1 });
+    expect(await post(callbackUrl, signedCallbackBody(save({ users, url })))).toEqual({ status: 200, error: 0 });
+    const after = await drupal.api.getMedia(mediaId);
+    expect(after.fileId).not.toBe(fileIdBefore);
+    expect(after.revisionUser).toBe(drupal.defaultUser.username);
+  });
+
+  test('a link key for a user who cannot edit the media is refused', async ({ drupal }) => {
+    const readOnlyId = await drupal.api.userId(drupal.readOnlyUser.username);
+    const key = linkKey(CALLBACK_ROUTE, [mediaId, readOnlyId, config.document.key]);
+    test.skip(!key, 'needs the link secret tests/setup/drupal.ts publishes for a stand it started');
+    const url = await convertWithDocumentServer(config.document.url, 'docx');
+
+    expect(await post(callbackUrl.replace(/[^/]+$/, key!), signedCallbackBody(save({ url })))).toEqual({
+      status: 403,
+      error: 1,
+    });
     expect((await drupal.api.getMedia(mediaId)).fileId).toBe(fileIdBefore);
   });
 
-  test('a save without a user is refused', async ({ drupal }) => {
-    expect(await post(callbackUrl, signedCallbackBody(save()))).toEqual({ status: 403, error: 1 });
+  test('the key of another link to the same media is refused', async ({ drupal }) => {
+    const userId = await drupal.api.userId(drupal.defaultUser.username);
+    const key = linkKey(FORM_CALLBACK_ROUTE, [mediaId, userId]);
+    test.skip(!key, 'needs the link secret tests/setup/drupal.ts publishes for a stand it started');
+    const url = await convertWithDocumentServer(config.document.url, 'docx');
+
+    expect(await post(callbackUrl.replace(/[^/]+$/, key!), signedCallbackBody(save({ url })))).toEqual({
+      status: 400,
+      error: 1,
+    });
     expect((await drupal.api.getMedia(mediaId)).fileId).toBe(fileIdBefore);
+  });
+
+  test('the link stops working once a new version is saved', async ({ drupal }) => {
+    const url = await convertWithDocumentServer(config.document.url, 'docx');
+
+    expect(await post(callbackUrl, signedCallbackBody(save({ url })))).toEqual({ status: 200, error: 0 });
+    const saved = (await drupal.api.getMedia(mediaId)).fileId;
+
+    expect(await post(callbackUrl, signedCallbackBody(save({ url })))).toEqual({ status: 400, error: 1 });
+    expect((await drupal.api.getMedia(mediaId)).fileId).toBe(saved);
+  });
+
+  test('the file is taken from Document Server, whatever host its URL names', async ({ drupal }) => {
+    const url = new URL(await convertWithDocumentServer(config.document.url, 'docx'));
+    const foreign = `http://foreign.invalid${url.pathname}${url.search}`;
+
+    expect(await post(callbackUrl, signedCallbackBody(save({ url: foreign })))).toEqual({ status: 200, error: 0 });
+    expect((await drupal.api.getMedia(mediaId)).fileId).not.toBe(fileIdBefore);
   });
 
   test('a save without the file URL is refused', async ({ drupal }) => {
@@ -106,7 +148,7 @@ test.describe('callback', () => {
   });
 
   test('a link key for a media that does not exist answers 404', async () => {
-    const key = linkKey([randomUUID()]);
+    const key = linkKey(CALLBACK_ROUTE, [randomUUID(), '1', 'x']);
     test.skip(!key, 'needs the link secret tests/setup/drupal.ts publishes for a stand it started');
 
     expect(await post(callbackUrl.replace(/[^/]+$/, key!), signedCallbackBody({ key: 'x', status: 4 }))).toEqual({

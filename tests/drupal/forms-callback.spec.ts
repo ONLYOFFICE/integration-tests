@@ -37,7 +37,7 @@ async function callback(request: APIRequestContext, body: Record<string, unknown
   };
 }
 
-test('a submission is saved for the user Document Server names', async ({ drupal, page }) => {
+test('a submission is saved for the user of the link key, not the one the body names', async ({ drupal, page }) => {
   const userId = await drupal.api.userId(drupal.secondUser.username);
   const answer = await callback(page.request, {
     key: 'autotest',
@@ -49,7 +49,7 @@ test('a submission is saved for the user Document Server names', async ({ drupal
 
   expect(answer).toEqual({ status: 200, json: { error: 0 } });
   const [submission] = await waitForSubmissions(page, form, 1);
-  expect(submission.submitter).toBe(drupal.secondUser.username);
+  expect(submission.submitter).toBe(drupal.defaultUser.username);
 });
 
 test('other force saves of a form being filled in are not submissions', async ({ page }) => {
