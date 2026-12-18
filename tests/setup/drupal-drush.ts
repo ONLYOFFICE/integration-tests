@@ -18,9 +18,31 @@ export function drupalExec(container: string, args: string[], options: { user?: 
   }
 }
 
-/** --uri makes the absolute URLs drush builds (e.g. for the connection check) use the stand's address */
+const drush15 = new Map<string, boolean>();
+
+/**
+ * Drush 15, the first to run on Drupal 12, adds its commands to core's own console, vendor/bin/dr
+ * (vendor/bin/drush only prints that), which takes --url instead of --uri. By drush's version, not
+ * by vendor/bin/dr: core ships that console since Drupal 11.3, next to drush 13.
+ */
+export function isDrush15(container: string): boolean {
+  let found = drush15.get(container);
+  if (found === undefined) {
+    const version = drupalExec(container, [
+      'php',
+      '-r',
+      "require 'vendor/autoload.php'; echo Composer\\InstalledVersions::getVersion('drush/drush');",
+    ]);
+    found = Number.parseInt(version, 10) >= 15;
+    drush15.set(container, found);
+  }
+  return found;
+}
+
+/** The URL option makes the absolute URLs drush builds (e.g. for the connection check) use the stand's address */
 export function drupalDrush(container: string, uri: string, ...args: string[]): string {
-  return drupalExec(container, ['vendor/bin/drush', `--uri=${uri}`, ...args]);
+  const command = isDrush15(container) ? ['vendor/bin/dr', `--url=${uri}`] : ['vendor/bin/drush', `--uri=${uri}`];
+  return drupalExec(container, [...command, ...args]);
 }
 
 /**

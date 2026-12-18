@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Drupal stand runs on Drupal 12: it installs the site with core's installer and works with
+  both drush 13 and drush 15, the first drush for Drupal 12, which is still a release candidate.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

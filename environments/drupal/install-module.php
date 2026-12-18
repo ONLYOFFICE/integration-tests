@@ -56,8 +56,14 @@ if (!glob("$module/assets/document-templates/*")) {
 run('mkdir -p ' . escapeshellarg(dirname($target)));
 run('cp -a ' . escapeshellarg($module) . ' ' . escapeshellarg($target));
 
+// No stable drush runs on Drupal 12 yet: drush 15 is a release candidate and needs a dev release
+// of chi-teck/drupal-code-generator. prefer-stable keeps the stable drush 13 on older cores, but
+// only with a constraint: without one, composer require picks the newest version it allows.
+run('composer config --working-dir=/opt/drupal minimum-stability dev');
+run('composer config --working-dir=/opt/drupal prefer-stable true');
+
 $composer = json_decode(file_get_contents("$module/composer.json"), TRUE);
-$packages = ['drush/drush'];
+$packages = ['drush/drush:>=13'];
 foreach ($composer['require'] ?? [] as $name => $constraint) {
   if ($name !== 'drupal/core') {
     $packages[] = "$name:$constraint";

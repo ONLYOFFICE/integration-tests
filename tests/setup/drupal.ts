@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { FORM_FIELD, FORM_NODE_TYPE } from '@adapters/drupal';
 import { stackFor, waitForHttp } from '../stack';
 import type { DocumentServer } from './document-server';
-import { drupalDrush, drupalExec } from './drupal-drush';
+import { drupalDrush, drupalExec, isDrush15 } from './drupal-drush';
 
 const stack = stackFor('drupal');
 const DRUPAL_CONTAINER = `${stack.COMPOSE_PROJECT}-drupal-1`;
@@ -51,7 +51,8 @@ function describeState(watchdogCount: number): string {
   const logs = stack.sh(`docker logs --tail 200 ${DRUPAL_CONTAINER} 2>&1`, { ignoreErrors: true });
   let watchdog = '';
   try {
-    watchdog = drush('watchdog:show', `--count=${watchdogCount}`, '--extended');
+    const extended = isDrush15(DRUPAL_CONTAINER) ? '--full' : '--extended';
+    watchdog = drush('watchdog:show', `--count=${watchdogCount}`, extended);
   } catch (error) {
     watchdog = error instanceof Error ? error.message : String(error);
   }
@@ -67,19 +68,42 @@ function describeState(watchdogCount: number): string {
   }
 }
 
+/**
+ * Core's installer, run the way drush site:install runs it: drush 15 has no site:install, and the
+ * install command of its console takes no database and always installs on SQLite.
+ */
 function installSite(): void {
   console.log('[drupal] Installing Drupal...');
-  drush(
-    'site:install',
-    'standard',
-    '-y',
-    '--db-url=mysql://drupal:drupal@db:3306/drupal',
-    '--site-name=ONLYOFFICE integration tests',
-    '--site-mail=admin@example.com',
-    `--account-name=${ADMIN_USER}`,
-    `--account-pass=${ADMIN_PASSWORD}`,
-    '--account-mail=admin@example.com',
-  );
+  drupalExec(DRUPAL_CONTAINER, ['php'], {
+    input: `<?php
+chdir('/opt/drupal/web');
+$autoloader = require '/opt/drupal/vendor/autoload.php';
+require_once 'core/includes/install.core.inc';
+$driver = 'Drupal\\\\mysql\\\\Driver\\\\Database\\\\mysql';
+install_drupal($autoloader, [
+  'interactive' => FALSE,
+  'parameters' => ['profile' => 'standard', 'langcode' => 'en'],
+  'server' => [
+    'HTTP_HOST' => 'default', 'SCRIPT_NAME' => '/index.php', 'REMOTE_ADDR' => '127.0.0.1',
+    'REQUEST_METHOD' => 'GET', 'SERVER_SOFTWARE' => NULL, 'HTTP_USER_AGENT' => NULL,
+  ],
+  'forms' => [
+    'install_settings_form' => [
+      'driver' => $driver,
+      $driver => ['database' => 'drupal', 'username' => 'drupal', 'password' => 'drupal', 'host' => 'db', 'port' => 3306, 'prefix' => ''],
+    ],
+    'install_configure_form' => [
+      'site_name' => 'ONLYOFFICE integration tests',
+      'site_mail' => 'admin@example.com',
+      'account' => ['name' => '${ADMIN_USER}', 'mail' => 'admin@example.com', 'pass' => ['pass1' => '${ADMIN_PASSWORD}', 'pass2' => '${ADMIN_PASSWORD}']],
+      // NULL, not FALSE: a checkbox submitted as FALSE takes its default, which is checked
+      'enable_update_status_module' => NULL,
+      'enable_update_status_emails' => NULL,
+    ],
+  ],
+]);
+`,
+  });
 }
 
 /**
@@ -99,8 +123,8 @@ function enablePrivateFiles(): void {
 /** JSON:API and Basic Auth are what the adapter creates, reads and deletes test media through */
 function enableModules(): void {
   console.log('[drupal] Enabling Media, JSON:API, Basic Auth and the ONLYOFFICE modules...');
-  drush('pm:install', '-y', 'media', 'jsonapi', 'basic_auth', 'onlyoffice', 'onlyoffice_form');
-  drush('config:set', '-y', 'jsonapi.settings', 'read_only', '0');
+  drush('pm:install', '-y', 'media,jsonapi,basic_auth,onlyoffice,onlyoffice_form');
+  drush('config:set', 'jsonapi.settings', 'read_only', '0');
 }
 
 /**
@@ -142,7 +166,7 @@ function createUser(username: string, password: string, role: { id: string; perm
  */
 function enablePreview(): void {
   console.log('[drupal] Showing Document media with the ONLYOFFICE preview...');
-  drush('config:set', '-y', 'media.settings', 'standalone_url', '1');
+  drush('config:set', 'media.settings', 'standalone_url', '1');
   drush('role:perm:add', 'anonymous', 'view media');
   drush(
     'php:eval',
@@ -158,19 +182,26 @@ function enablePreview(): void {
 
 /**
  * Russian under the /ru prefix, with the module's own translation imported from its .po file —
- * not from localize.drupal.org, so the stand needs no network for it.
+ * not from localize.drupal.org, so the stand needs no network for it. Through core's API: drush 15
+ * has neither language:add nor locale:import.
  */
 function enableRussian(): void {
   console.log('[drupal] Adding Russian with the module translation...');
-  drush('pm:install', '-y', 'language', 'locale');
-  drush('language:add', 'ru', '--skip-translations');
-  // Absolute: drush runs from the web root, not from /opt/drupal
-  drush('locale:import', 'ru', '/opt/drupal/web/modules/contrib/onlyoffice/translations/onlyoffice.ru.po');
-  drush(
-    'locale:import',
-    'ru',
+  drush('pm:install', '-y', 'language,locale');
+  drush('php:eval', "\\Drupal\\language\\Entity\\ConfigurableLanguage::createFromLangcode('ru')->save();");
+  for (const po of [
+    '/opt/drupal/web/modules/contrib/onlyoffice/translations/onlyoffice.ru.po',
     '/opt/drupal/web/modules/contrib/onlyoffice/modules/onlyoffice-form/translations/onlyoffice_form.ru.po',
-  );
+  ]) {
+    drush(
+      'php:eval',
+      `$report = \\Drupal\\locale\\Gettext::fileToDatabase((object) ['uri' => '${po}', 'langcode' => 'ru'], [
+        'overwrite_options' => ['not_customized' => TRUE, 'customized' => FALSE],
+        'customized' => 0,
+      ]);
+      _locale_refresh_translations(['ru'], $report['strings']);`,
+    );
+  }
 }
 
 /**
@@ -191,9 +222,9 @@ function publishLinkSecret(): void {
  */
 function configureDocumentServer(ds: DocumentServer): void {
   console.log('[drupal] Configuring the module to use the Document Server...');
-  drush('config:set', '-y', 'onlyoffice.settings', 'doc_server_url', ds.url);
-  drush('config:set', '-y', 'onlyoffice.settings', 'doc_server_jwt', ds.secret);
-  drush('config:set', '-y', 'onlyoffice.settings', 'doc_server_jwt_header', ds.header);
+  drush('config:set', 'onlyoffice.settings', 'doc_server_url', ds.url);
+  drush('config:set', 'onlyoffice.settings', 'doc_server_jwt', ds.secret);
+  drush('config:set', 'onlyoffice.settings', 'doc_server_jwt_header', ds.header);
   drush('cache:rebuild');
 }
 

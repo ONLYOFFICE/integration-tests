@@ -46,7 +46,7 @@ test.beforeEach(async ({ drupal, page }) => {
 });
 
 test.afterEach(async ({ drupal, page }) => {
-  standDrush()?.('config:set', '-y', 'onlyoffice.settings', 'doc_server_jwt', connection.secret);
+  standDrush()?.('config:set', 'onlyoffice.settings', 'doc_server_jwt', connection.secret);
   const check = await drupal.connectionSettings.write(page, connection);
   expect(check.ok, `restoring the connection: ${check.message}`).toBe(true);
   await saveOptions(page, DEFAULT_OPTIONS);
@@ -74,7 +74,7 @@ test('the status report warns about a secret shorter than ONLYOFFICE Docs requir
   test.skip(!drush, 'the form refuses short secrets; setting one needs drush on a stand the tests started');
 
   // A short secret only comes from settings saved before the form checked its length
-  drush!('config:set', '-y', 'onlyoffice.settings', 'doc_server_jwt', 'short-secret');
+  drush!('config:set', 'onlyoffice.settings', 'doc_server_jwt', 'short-secret');
   await page.goto('/admin/reports/status');
   await expect(page.getByText('ONLYOFFICE Docs secret key').first()).toBeVisible();
   await expect(page.getByText(/The secret key is shorter than \d+ characters/).first()).toBeVisible();
