@@ -18,6 +18,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   guest id: the module signs the key with the site secret. They check instead that the key stays
   the same for the same visitor and differs between visitors, and the preview tests check that the
   preview does not reveal the key of the editor.
+- The Drupal callback tests expect 502 rather than 400 when Drupal cannot download the saved file
+  from Document Server, which retries the callback only on 429 and 5xx. These tests need the
+  module with that fix.
 
 ### Fixed
 

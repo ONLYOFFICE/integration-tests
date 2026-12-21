@@ -87,7 +87,8 @@ test('an unknown status is refused', async ({ page }) => {
   expect((await callback(page.request, { key: 'autotest', status: 42 })).status).toBe(400);
 });
 
-test('a submission without a file URL, or with one Drupal cannot download, is refused', async ({ page }) => {
+// Document Server retries the callback only on 429 and 5xx
+test('a submission without a file URL is refused, and one Drupal cannot download answers 5xx', async ({ page }) => {
   expect(
     (
       await callback(page.request, {
@@ -103,7 +104,7 @@ test('a submission without a file URL, or with one Drupal cannot download, is re
     forcesavetype: 3,
     url: `${new URL(fileUrl).origin}/missing.pdf`,
   };
-  expect((await callback(page.request, unreachable)).status).toBe(400);
+  expect((await callback(page.request, unreachable)).status).toBe(502);
   expect(await listSubmissions(page, form)).toEqual([]);
 });
 

@@ -176,11 +176,12 @@ test.describe('callback', () => {
     expect((await drupal.api.getMedia(mediaId)).fileId).toBe(fileIdBefore);
   });
 
-  test('a save whose file cannot be downloaded is refused and saves nothing', async ({ drupal }) => {
+  // Document Server retries the callback only on 429 and 5xx
+  test('a save whose file cannot be downloaded answers 5xx, for a retry, and saves nothing', async ({ drupal }) => {
     const users = [await drupal.api.userId(drupal.defaultUser.username)];
 
     expect(await post(callbackUrl, signedCallbackBody(save({ users, url: 'http://127.0.0.1:9/output.docx' })))).toEqual({
-      status: 400,
+      status: 502,
       error: 1,
     });
     expect((await drupal.api.getMedia(mediaId)).fileId).toBe(fileIdBefore);
