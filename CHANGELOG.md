@@ -14,6 +14,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the users the body names and stops working once a new version is saved, and the saved file is
   taken from Document Server whatever host its URL names. These tests need the module with that
   protection.
+- The Drupal form filling tests no longer expect the document key to end with the user id or the
+  guest id: the module signs the key with the site secret. They check instead that the key stays
+  the same for the same visitor and differs between visitors, and the preview tests check that the
+  preview does not reveal the key of the editor.
 
 ### Fixed
 

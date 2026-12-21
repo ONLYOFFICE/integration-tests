@@ -1,6 +1,6 @@
 import { documentServer, loadTemplate, waitForEditorConfig } from '@core';
 import { Page } from '@playwright/test';
-import { expect, test, uniqueName } from './fixtures';
+import { editorPath, expect, test, uniqueName } from './fixtures';
 
 /**
  * The module's preview formatter, which tests/setup/drupal.ts puts on the Document media page
@@ -32,6 +32,18 @@ test('an anonymous visitor sees the document in an embedded viewer', async ({ cr
   expect(config.editorConfig.mode).toBe('view');
   expect(config.editorConfig.callbackUrl).toBeFalsy();
   await expect(page.locator('iframe[name="frameEditor"]')).toBeAttached();
+});
+
+// Without the Docs secret, anyone who knows a document key can join its editing session
+test('the preview does not reveal the key of the editor', async ({ createMedia, drupal, pageAs }) => {
+  const media = await createMedia(uniqueName('docx'), loadTemplate('docx'));
+  const visitor = await pageAs(null);
+  await visitor.goto(mediaPath(media));
+  const editor = await pageAs(drupal.defaultUser);
+  await editor.goto(editorPath(media));
+
+  const previewKey = (await waitForEditorConfig(visitor)).document.key;
+  expect(previewKey).not.toBe((await waitForEditorConfig(editor)).document.key);
 });
 
 test('the preview is not served from the page cache, so its links stay fresh', async ({ createMedia, pageAs }) => {

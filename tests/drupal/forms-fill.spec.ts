@@ -42,17 +42,26 @@ test('a signed-in visitor gets the form to fill in, with a key of their own', as
   });
   const userId = await drupal.api.userId(drupal.secondUser.username);
   expect(String(config.editorConfig.user?.id)).toBe(userId);
-  expect(config.document.key).toMatch(new RegExp(`_${userId}$`));
+
+  await page.reload();
+  expect((await waitForEditorConfig(page)).document.key, 'on the next visit').toBe(config.document.key);
+  const other = await pageAs(drupal.defaultUser);
+  await other.goto(`/node/${node.nid}`);
+  expect((await waitForEditorConfig(other)).document.key, 'of another user').not.toBe(config.document.key);
 });
 
-test('an anonymous visitor gets a guest key', async ({ createForm, createFormPage, pageAs }) => {
+test('an anonymous visitor gets a key of their own browser', async ({ createForm, createFormPage, pageAs }) => {
   const node = await createFormPage(await createForm());
   const page = await pageAs(null);
   await page.goto(`/node/${node.nid}`);
   const config = await waitForEditorConfig(page);
 
   expect(config.editorConfig.user?.id ?? null).toBeNull();
-  expect(config.document.key).toMatch(/_guest_[0-9a-f-]{36}$/);
+  await page.reload();
+  expect((await waitForEditorConfig(page)).document.key, 'on the next visit').toBe(config.document.key);
+  const other = await pageAs(null);
+  await other.goto(`/node/${node.nid}`);
+  expect((await waitForEditorConfig(other)).document.key, 'of another guest').not.toBe(config.document.key);
 });
 
 test('a signed-in visitor submits the form once', async ({ createForm, createFormPage, drupal, page, pageAs }) => {

@@ -205,7 +205,7 @@ function enableRussian(): void {
 }
 
 /**
- * What the module signs its link keys with (OnlyofficeUrlHelper::getLinkSecret()), so that the
+ * What the module signs its link keys with (OnlyofficeUrlHelper::getSecret()), so that the
  * route scenarios can build keys the module would never hand out: expired, for a missing file…
  */
 function publishLinkSecret(): void {
