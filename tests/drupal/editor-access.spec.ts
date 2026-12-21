@@ -117,12 +117,12 @@ test('a format the module only views opens in view mode even for an editor', asy
   expect(config.editorConfig.mode).toBe('view');
 });
 
-test('an unsupported format shows a message instead of the editor', async ({ createMedia, page }) => {
+test('an unsupported format answers 415 with a message instead of the editor', async ({ createMedia, page }) => {
   const media = await createMedia(uniqueName('odf'), Buffer.from('not a formula'));
   const scriptErrors: string[] = [];
   page.on('pageerror', (error) => scriptErrors.push(error.message));
 
-  expect((await page.goto(editorPath(media)))?.status()).toBe(200);
+  expect((await page.goto(editorPath(media)))?.status()).toBe(415);
   await expect(page.getByText("Sorry, this file format isn't supported (odf)")).toBeVisible();
   expect(scriptErrors).toEqual([]);
 });

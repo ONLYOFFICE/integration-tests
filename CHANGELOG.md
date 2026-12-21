@@ -21,6 +21,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The Drupal callback tests expect 502 rather than 400 when Drupal cannot download the saved file
   from Document Server, which retries the callback only on 429 and 5xx. These tests need the
   module with that fix.
+- The Drupal editor test for an unsupported format expects 415 rather than 200: the module still
+  shows its message, but answers 415, as it does for a media source it does not support. This test
+  needs the module with that fix.
 
 ### Fixed
 
