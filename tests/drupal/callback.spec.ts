@@ -82,7 +82,7 @@ test.describe('callback', () => {
     expect(await post(callbackUrl, signedCallbackBody(save({ url })))).toEqual({ status: 200, error: 0 });
     const saved = (await drupal.api.getMedia(mediaId)).fileId;
 
-    expect(await post(callbackUrl, signedCallbackBody(save({ url })))).toEqual({ status: 400, error: 1 });
+    expect(await post(callbackUrl, signedCallbackBody(save({ url })))).toEqual({ status: 409, error: 1 });
     expect((await drupal.api.getMedia(mediaId)).fileId).toBe(saved);
   });
 
